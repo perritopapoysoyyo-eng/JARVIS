@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#090b10">
+<title>J.A.R.V.I.S.</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#090b10;color:#e9edf5;font-family:Arial,sans-serif;min-height:100vh;display:flex;justify-content:center}
+.app{width:100%;max-width:480px;padding:25px 20px}
+header{display:flex;justify-content:space-between;align-items:center}
+.brand{font-size:19px;letter-spacing:4px;font-weight:700}
+.status{font-size:11px;color:#858c9b}
+.status i{display:inline-block;width:7px;height:7px;background:#777;border-radius:50%;margin-right:6px}
+.status.active i{background:#61dba0}
+.line{height:1px;background:#222631;margin:22px 0}
+.hero{text-align:center;padding:38px 0 25px}
+.orb{width:145px;height:145px;margin:auto;border-radius:50%;border:1px solid #28374c;display:flex;align-items:center;justify-content:center;box-shadow:0 0 45px #152b4938,inset 0 0 35px #152b4920;transition:.3s}
+.orb.listening{border-color:#64b5ff;box-shadow:0 0 45px #287dc955,inset 0 0 35px #287dc933}
+.orb span{font-size:48px;color:#80baff}
+h1{font-size:24px;letter-spacing:7px;margin:25px 0 8px}
+.subtitle{color:#7c8493;font-size:12px;letter-spacing:2px}
+#message{font-size:13px;color:#9aa5b7;margin-top:23px;min-height:20px}
+.panel{background:#11151e;border:1px solid #252b37;border-radius:14px;padding:17px;margin-top:17px}
+.panel-title{font-size:11px;letter-spacing:2px;color:#7f8a9c;margin-bottom:15px}
+.track{display:flex;align-items:center;gap:13px}
+.cover{width:55px;height:55px;border-radius:8px;background:#202938;display:grid;place-items:center;font-size:23px;color:#82baff;flex-shrink:0}
+.track-info{min-width:0}
+.track-info strong{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.track-info small{display:block;color:#8b93a2;margin-top:6px}
+.controls{display:flex;justify-content:center;gap:25px;margin-top:20px}
+button{border:0;cursor:pointer;color:#eaf1ff;background:#202938;border-radius:10px;padding:13px 17px;font-size:13px}
+button:active{transform:scale(.96)}
+.controls button{border-radius:50%;width:48px;height:48px;font-size:18px}
+.controls .main{background:#e7edf7;color:#10141c;font-size:20px}
+.primary{width:100%;background:#dceaff;color:#101722;font-weight:bold}
+.secondary{width:100%;margin-top:10px}
+input{width:100%;background:#090d14;border:1px solid #303949;padding:14px;border-radius:9px;color:white;outline:none;margin:8px 0}
+input:focus{border-color:#78b7ff}
+.row{display:flex;gap:8px}
+.row button{white-space:nowrap}
+.result{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid #252b37;font-size:13px}
+.result:last-child{border:0}
+.result small{display:block;color:#8a93a2;margin-top:5px}
+.result button{padding:9px 12px}
+footer{text-align:center;color:#505969;font-size:10px;padding:28px 0}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+ <div class="brand">J.A.R.V.I.S.</div>
+ <div class="status" id="status"><i></i> DESACTIVADO</div>
+</header>
+<div class="line"></div>
+<section class="hero">
+ <div class="orb" id="orb"><span>◉</span></div>
+ <h1>JARVIS</h1>
+ <div class="subtitle">PERSONAL VOICE ASSISTANT</div>
+ <div id="message">Sistema en espera.</div>
+</section>
+<section class="panel">
+ <div class="panel-title">CONEXIÓN SPOTIFY</div>
+ <input id="clientId" placeholder="Introduce tu Spotify Client ID" autocomplete="off">
+ <button class="primary" id="connect">CONECTAR SPOTIFY</button>
+ <button class="secondary" id="disconnect">Desconectar cuenta</button>
+</section>
+<section class="panel">
+ <div class="panel-title">REPRODUCCIÓN ACTUAL</div>
+ <div class="track">
+  <div class="cover">♫</div>
+  <div class="track-info"><strong id="song">Sin reproducción</strong><small id="artist">Spotify desconectado</small></div>
+ </div>
+ <div class="controls">
+  <button id="previous" aria-label="Anterior">◀</button>
+  <button class="main" id="pause" aria-label="Pausar">Ⅱ</button>
+  <button id="next" aria-label="Siguiente">▶</button>
+ </div>
+</section>
+<section class="panel">
+ <div class="panel-title">BUSCAR MÚSICA</div>
+ <div class="row"><input id="search" placeholder="Canción o artista"><button id="searchBtn">Buscar</button></div>
+ <div id="results"></div>
+</section>
+<section class="panel">
+ <div class="panel-title">RECONOCIMIENTO DE VOZ</div>
+ <button class="primary" id="listen">ACTIVAR JARVIS</button>
+ <button class="secondary" id="stop">DETENER ESCUCHA</button>
+ <p style="font-size:11px;color:#8791a1;line-height:1.7">
+ Di: "Jarvis, siguiente canción".<br>
+ Di: "Jarvis, reproduce [canción] de [artista]".<br>
+ También puedes decir pausa, anterior o continúa.
+ </p>
+</section>
+<footer>J.A.R.V.I.S. SYSTEM · VERSION 1.0</footer>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const CLIENT_KEY = "jarvis_client_id";
+const SCOPES = ["user-read-playback-state","user-read-currently-playing","user-modify-playback-state"].join(" ");
+let token = sessionStorage.getItem("jarvis_token");
+let expiresAt = Number(sessionStorage.getItem("jarvis_expiry") || 0);
+let refreshToken = sessionStorage.getItem("jarvis_refresh");
+let recognition = null, listening = false, armed = false, armTimer = null;
+
+const redirectUri = location.origin + location.pathname;
+
+function message(text){ $("message").textContent = text; }
+function setStatus(text, active=false){
+ $("status").innerHTML = "<i></i> " + text;
+ $("status").classList.toggle("active",active);
+}
+function base64url(bytes){
+ return btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+}
+function randomString(length=64){
+ const chars="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+ const bytes=crypto.getRandomValues(new Uint8Array(length));
+ return Array.from(bytes,b=>chars[b%chars.length]).join("");
+}
+async function sha256(value){
+ return base64url(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value)));
+}
+function saveToken(data){
+ token=data.access_token;
+ expiresAt=Date.now()+(data.expires_in*1000);
+ sessionStorage.setItem("jarvis_token",token);
+ sessionStorage.setItem("jarvis_expiry",expiresAt);
+ if(data.refresh_token){
+  refreshToken=data.refresh_token;
+  sessionStorage.setItem("jarvis_refresh",refreshToken);
+ }
+}
+async function authorize(){
+ const clientId=$("clientId").value.trim();
+ if(!clientId){message("Introduce primero tu Client ID.");return;}
+ if(!crypto.subtle){message("Se necesita HTTPS para iniciar sesión.");return;}
+ localStorage.setItem(CLIENT_KEY,clientId);
+ const verifier=randomString(64), challenge=await sha256(verifier), state=randomString(32);
+ sessionStorage.setItem("jarvis_verifier",verifier);
+ sessionStorage.setItem("jarvis_state",state);
+ const params=new URLSearchParams({
+  client_id:clientId,response_type:"code",redirect_uri:redirectUri,scope:SCOPES,
+  code_challenge_method:"S256",code_challenge:challenge,state
+ });
+ location.href="https://accounts.spotify.com/authorize?"+params;
+}
+async function exchangeCode(){
+ const params=new URLSearchParams(location.search);
+ const code=params.get("code"), returnedState=params.get("state");
+ if(params.has("error")){message("Spotify canceló la autorización.");history.replaceState({}, "", redirectUri);return;}
+ if(!code)return;
+ const expected=sessionStorage.getItem("jarvis_state");
+ const verifier=sessionStorage.getItem("jarvis_verifier");
+ if(!expected || returnedState!==expected || !verifier){message("Error de seguridad en la autorización.");return;}
+ const clientId=localStorage.getItem(CLIENT_KEY);
+ try{
+  const response=await fetch("https://accounts.spotify.com/api/token",{
+   method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+   body:new URLSearchParams({client_id:clientId,grant_type:"authorization_code",code,redirect_uri:redirectUri,code_verifier:verifier})
+  });
+  const data=await response.json();
+  if(!response.ok)throw new Error(data.error_description||"Token rechazado");
+  saveToken(data);
+  sessionStorage.removeItem("jarvis_verifier");sessionStorage.removeItem("jarvis_state");
+  history.replaceState({}, "", redirectUri);
+  message("Spotify conectado correctamente.");setStatus("SPOTIFY CONECTADO",true);await getCurrent();
+ }catch(error){message("Error de Spotify: "+error.message);}
+}
+async function refreshAccess(){
+ if(!refreshToken)throw new Error("Vuelve a conectar Spotify.");
+ const response=await fetch("https://accounts.spotify.com/api/token",{
+  method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},
+  body:new URLSearchParams({client_id:localStorage.getItem(CLIENT_KEY),grant_type:"refresh_token",refresh_token:refreshToken})
+ });
+ const data=await response.json();
+ if(!response.ok)throw new Error("Sesión caducada. Reconecta Spotify.");
+ saveToken(data);
+}
+async function api(path,method="GET",body=null,retried=false){
+ if(!token)throw new Error("Conecta Spotify primero.");
+ if(Date.now()>expiresAt-60000)await refreshAccess();
+ const response=await fetch("https://api.spotify.com/v1"+path,{
+  method,headers:{Authorization:"Bearer "+token,"Content-Type":"application/json"},
+  body:body?JSON.stringify(body):undefined
+ });
+ if(response.status===401 && !retried){await refreshAccess();return api(path,method,body,true);}
+ if(response.status===204)return null;
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok)throw new Error(data.error?.message || "Error de Spotify ("+response.status+")");
+ return data;
+}
+async function getCurrent(){
+ try{
+  const data=await api("/me/player/currently-playing");
+  if(data && data.item){
+   $("song").textContent=data.item.name;
+   $("artist").textContent=data.item.artists.map(a=>a.name).join(", ");
+  }else{
+   $("song").textContent="Sin reproducción";
+   $("artist").textContent="No hay canción activa";
+  }
+ }catch(error){console.log(error.message);}
+}
+async function command(action){
+ try{
+  if(action==="next")await api("/me/player/next","POST");
+  if(action==="previous")await api("/me/player/previous","POST");
+  if(action==="pause")await api("/me/player/pause","PUT");
+  if(action==="play")await api("/me/player/play","PUT");
+  message(({next:"Siguiente canción.",previous:"Canción anterior.",pause:"Reproducción pausada.",play:"Reanudando reproducción."})[action]);
+  await new Promise(r=>setTimeout(r,900));await getCurrent();
+ }catch(error){message(error.message);}
+}
+async function searchMusic(query,autoPlay=false){
+ if(!query.trim())return;
+ try{
+  message("Buscando música...");
+  const data=await api("/search?"+new URLSearchParams({q:query,type:"track",limit:autoPlay?"1":"6"}));
+  const tracks=data.tracks.items;
+  if(autoPlay){
+   if(tracks[0])await playTrack(tracks[0].uri);
+   else message("No encontré esa canción.");
+   return;
+  }
+  $("results").replaceChildren();
+  if(!tracks.length){$("results").textContent="No se encontraron canciones.";return;}
+  tracks.forEach(track=>{
+   const item=document.createElement("div");item.className="result";
+   const info=document.createElement("div"),title=document.createElement("strong"),artist=document.createElement("small");
+   title.textContent=track.name;artist.textContent=track.artists.map(a=>a.name).join(", ");info.append(title,artist);
+   const button=document.createElement("button");button.textContent="▶";button.onclick=()=>playTrack(track.uri);
+   item.append(info,button);$("results").append(item);
+  });
+  message("Resultados encontrados: "+tracks.length);
+ }catch(error){message(error.message);}
+}
+async function playTrack(uri){
+ try{await api("/me/player/play","PUT",{uris:[uri]});message("Reproduciendo canción.");setTimeout(getCurrent,1000);}
+ catch(error){message(error.message);}
+}
+function processCommand(text){
+ text=text.toLowerCase().trim().replace(/[.,!?¿¡]/g,"").replace(/\s+/g," ");
+ if(text.includes("siguiente")||text.includes("otra canción")){command("next");return;}
+ if(text.includes("anterior")||text.includes("canción pasada")){command("previous");return;}
+ if(text.includes("pausa")||text.includes("detén la música")){command("pause");return;}
+ if(text.includes("continúa")||text.includes("reanuda")||text==="reproduce la música"){command("play");return;}
+ const match=text.match(/reproduce\s+(.+?)\s+de\s+(.+)/);
+ if(match){searchMusic(match[1]+" artist:"+match[2],true);return;}
+ if(text.startsWith("reproduce ")){searchMusic(text.replace(/^reproduce\s+/,""),true);return;}
+ message("No reconocí ese comando.");
+}
+function handleSpeech(text){
+ message("Escuché: "+text);
+ if(armed){clearTimeout(armTimer);armed=false;processCommand(text);return;}
+ const index=text.toLowerCase().indexOf("jarvis");
+ if(index===-1)return;
+ const commandText=text.slice(index+6).trim().replace(/^[,.: ]+/,"");
+ if(commandText){processCommand(commandText);}
+ else{
+  armed=true;message("Te escucho. ¿Qué necesitas?");
+  armTimer=setTimeout(()=>{armed=false;message("Activación finalizada.");},8000);
+ }
+}
+function startListening(){
+ const Speech=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!Speech){message("Tu navegador no admite reconocimiento de voz.");return;}
+ if(listening)return;
+ recognition=new Speech();recognition.lang="es-MX";recognition.continuous=true;recognition.interimResults=false;
+ recognition.onstart=()=>{listening=true;$("orb").classList.add("listening");setStatus("ESCUCHANDO",true);message("Di Jarvis para comenzar.");};
+ recognition.onresult=event=>{const result=event.results[event.results.length-1];if(result.isFinal)handleSpeech(result[0].transcript);};
+ recognition.onerror=event=>message("Micrófono: "+event.error);
+ recognition.onend=()=>{
+  if(listening){setTimeout(()=>{try{recognition.start();}catch(e){}},700);}
+  else{$("orb").classList.remove("listening");setStatus("EN ESPERA",false);}
+ };
+ try{recognition.start();}catch(error){message("No se pudo iniciar el micrófono.");}
+}
+function stopListening(){
+ listening=false;armed=false;clearTimeout(armTimer);
+ if(recognition)recognition.stop();
+ $("orb").classList.remove("listening");setStatus("EN ESPERA",false);message("Escucha detenida.");
+}
+$("connect").onclick=authorize;
+$("listen").onclick=startListening;
+$("stop").onclick=stopListening;
+$("next").onclick=()=>command("next");
+$("previous").onclick=()=>command("previous");
+$("pause").onclick=()=>command("pause");
+$("pause").title="Pausar";
+$("searchBtn").onclick=()=>searchMusic($("search").value);
+$("search").addEventListener("keydown",e=>{if(e.key==="Enter")searchMusic($("search").value);});
+$("disconnect").onclick=()=>{
+ stopListening();
+ ["jarvis_token","jarvis_expiry","jarvis_refresh","jarvis_verifier","jarvis_state"].forEach(k=>sessionStorage.removeItem(k));
+ token=null;refreshToken=null;expiresAt=0;setStatus("DESCONECTADO");
+ message("Sesión cerrada. Para revocar permisos visita tu cuenta Spotify.");
+ $("song").textContent="Sin reproducción";$("artist").textContent="Spotify desconectado";
+};
+const savedId=localStorage.getItem(CLIENT_KEY);if(savedId)$("clientId").value=savedId;
+exchangeCode();
+if(token && Date.now()<expiresAt){setStatus("SPOTIFY CONECTADO",true);message("Sesión de Spotify recuperada.");getCurrent();}
+</script>
+</body>
+</html>
